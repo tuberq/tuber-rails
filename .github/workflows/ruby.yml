@@ -1,0 +1,39 @@
+name: Build Status
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: rails ${{ matrix.rails }} (ruby ${{ matrix.ruby }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rails: ["8.0", "8.1"]
+        ruby: ["3.2", "4.0"]
+    env:
+      RAILS_VERSION: ${{ matrix.rails }}
+
+    steps:
+    - uses: actions/checkout@v4
+    # Not a service container: the image's entrypoint needs the `server`
+    # subcommand, and services can't pass a command.
+    - name: Start tuber
+      run: |
+        docker run -d --name tuber -p 11300:11300 ghcr.io/tuberq/tuber:latest server
+        for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/11300) 2>/dev/null && exit 0; sleep 1; done
+        docker logs tuber; exit 1
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ matrix.ruby }}
+        bundler-cache: true
+    - name: Run tests
+      run: bundle exec rake test

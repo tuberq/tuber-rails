@@ -4,8 +4,13 @@ source "https://rubygems.org"
 
 gemspec
 
-# Until tuber 0.24.0 is released: the `worker` branch of tuber-ruby.
-gem "tuber", path: ENV.fetch("TUBER_RUBY", "../worktrees/tuber-ruby-worker")
+# Until tuber 0.24.0 is released: the branch that has Tuber::Worker, or your own
+# checkout with TUBER_RUBY=../tuber-ruby.
+if (checkout = ENV["TUBER_RUBY"])
+  gem "tuber", path: checkout
+else
+  gem "tuber", git: "https://github.com/tuberq/tuber-ruby.git", branch: "worker"
+end
 
 # RAILS_VERSION=8.0 tests on that one.
 rails = ENV["RAILS_VERSION"]

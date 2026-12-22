@@ -3,6 +3,12 @@
 require "json"
 require "active_job"
 require "tuber"
+
+unless Tuber.respond_to?(:with_current_job)
+  raise LoadError, "tuber-rails needs version 0.24.0 of the tuber gem, and this is #{Tuber::VERSION}. " \
+    "Until it's released, use the main branch of https://github.com/tuberq/tuber-ruby"
+end
+
 require "tuber_rails/version"
 require "tuber_rails/job_options"
 

@@ -6,6 +6,7 @@ Gem::Specification.new do |spec|
   spec.name = "tuber-rails"
   spec.version = TuberRails::VERSION
   spec.authors = ["Dan Milne"]
+  spec.email = ["d@nmilne.com"]
   spec.summary = "ActiveJob on the Tuber job queue server."
   spec.description = "Runs a Rails app's jobs on Tuber: an ActiveJob adapter, with Tuber's unique jobs, " \
     "concurrency and rate limits and job groups as options on a job."
@@ -15,13 +16,13 @@ Gem::Specification.new do |spec|
   spec.metadata = {
     "source_code_uri" => spec.homepage,
     "changelog_uri" => "#{spec.homepage}/blob/main/CHANGELOG.md",
-    "rubygems_mfa_required" => "true"
+    "bug_tracker_uri" => "#{spec.homepage}/issues"
   }
   spec.files = Dir["lib/**/*.rb", "README.md", "CHANGELOG.md", "LICENSE.txt"]
 
   spec.add_dependency "activejob", ">= 8.0"
   spec.add_dependency "railties", ">= 8.0"
-  # Needs Tuber.current_job, which is after 0.23.0. Make this ">= 0.24" once
-  # that's released, and before this gem is.
+  # It needs what comes in 0.24.0, and lib/tuber_rails.rb checks for it. Make
+  # this ">= 0.24" once that's released, and take the check out.
   spec.add_dependency "tuber", ">= 0.23"
 end
