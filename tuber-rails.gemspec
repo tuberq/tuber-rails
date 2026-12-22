@@ -18,11 +18,9 @@ Gem::Specification.new do |spec|
     "changelog_uri" => "#{spec.homepage}/blob/main/CHANGELOG.md",
     "bug_tracker_uri" => "#{spec.homepage}/issues"
   }
-  spec.files = Dir["lib/**/*.rb", "README.md", "CHANGELOG.md", "LICENSE.txt"]
+  spec.files = Dir["lib/**/*", "README.md", "CHANGELOG.md", "LICENSE.txt"].select { |path| File.file?(path) }
 
   spec.add_dependency "activejob", ">= 8.0"
   spec.add_dependency "railties", ">= 8.0"
-  # It needs what comes in 0.24.0, and lib/tuber_rails.rb checks for it. Make
-  # this ">= 0.24" once that's released, and take the check out.
-  spec.add_dependency "tuber", ">= 0.23"
+  spec.add_dependency "tuber", ">= 0.24"
 end

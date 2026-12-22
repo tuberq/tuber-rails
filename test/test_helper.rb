@@ -13,7 +13,9 @@ require "active_job/railtie"
 require "tuber-rails"
 require "minitest/autorun"
 require "socket"
+require "tempfile"
 require "timeout"
+require "tmpdir"
 
 class TestApp < Rails::Application
   config.load_defaults Rails::VERSION::STRING.to_f

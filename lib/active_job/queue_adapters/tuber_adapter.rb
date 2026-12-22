@@ -53,6 +53,10 @@ module ActiveJob
         jobs.count(&:successfully_enqueued?)
       end
 
+      # Whether a job with steps should stop at its next checkpoint, to go on from
+      # there in another worker (ActiveJob::Continuable, in Rails 8.1).
+      def stopping?(_job = nil) = TuberRails.stopping?
+
       private
 
       def client = @client || TuberRails.client

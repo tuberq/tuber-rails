@@ -1,7 +1,17 @@
 # frozen_string_literal: true
 
+# config.active_job is its, and an app can be without it: rails new --minimal
+# makes one that is.
+require "active_job/railtie"
+
 module TuberRails
   class Railtie < Rails::Railtie
+    # Where the tuber gem says that a job failed, or the server is away. Before
+    # config/initializers, where an app can give it another.
+    initializer "tuber_rails.logger", after: :initialize_logger, before: :load_config_initializers do
+      Tuber.configuration.logger ||= Rails.logger
+    end
+
     # Puts a job once the transaction it was queued in commits. Tuber isn't part
     # of the transaction, so a worker could otherwise start the job before the
     # rows it needs are there, or run one whose rows were rolled back.
