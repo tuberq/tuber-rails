@@ -4,9 +4,8 @@ Runs a Rails app's jobs on [Tuber](https://github.com/tuberq/tuber): an ActiveJo
 adapter, with Tuber's unique jobs, concurrency and rate limits, and job groups as options
 on a job.
 
-**Not released yet.** It needs `Tuber::Worker` and `Tuber.current_job`, which come in
-version 0.24.0 of the [tuber gem](https://github.com/tuberq/tuber-ruby). Still to come
-are the worker command, continuations' `stopping?` and recurring jobs.
+**Not released yet**, but for a prerelease that holds the name. Recurring jobs are still
+to come.
 
 It needs Rails 8.0, Ruby 3.2 and Tuber 0.33.0, or later.
 
@@ -14,28 +13,52 @@ It needs Rails 8.0, Ruby 3.2 and Tuber 0.33.0, or later.
 
 ```ruby
 # Gemfile
-gem "tuber-rails"
-
-# config/environments/production.rb
-config.active_job.queue_adapter = :tuber
+gem "tuber-rails", github: "tuberq/tuber-rails"
 ```
 
-The server's address is in `TUBER_URL`, or `Tuber.configuration.tuber_url`. Each queue is
-a tube of the same name.
+```sh
+bundle install
+bin/rails generate tuber:install
+```
 
-Until there's a command for it, run the jobs with a script:
+That sets production's `config.active_job.queue_adapter` to `:tuber`, and writes
+`bin/jobs`, which works the jobs, and `config/tuber.rb`, which says how. The server's
+address is in `TUBER_URL`, or `Tuber.configuration.tuber_url`. Each queue is a tube of the
+same name.
+
+## Working jobs
+
+`bin/jobs` runs until it's sent `TERM` or `INT`:
 
 ```ruby
-# bin/jobs
-require_relative "../config/environment"
+# config/tuber.rb
+active_job queues: { default: 10, mailers: 5, slow: 2 }, threads: 3
+active_job queues: :default, threads: 1 # so that slow jobs can't take every thread
 
-worker = Tuber::Worker.new
-worker.lane(tubes: { "default" => 10, "mailers" => 5 }, threads: 3) { |job| TuberRails.perform(job) }
-worker.run
+lane tubes: "search-updates", batch: 1000, retries: 5 do |jobs|
+  SearchIndex.push(jobs.map(&:body))
+end
 ```
 
-A lane without `TuberRails.perform` can work anything else, in batches too. See
-[running a worker](https://github.com/tuberq/tuber-ruby#running-a-worker).
+| | |
+|---|---|
+| `active_job` | Threads that run ActiveJob's jobs. A Hash gives each queue a weight, its share of the threads' time |
+| `lane` | Threads that give jobs to a block, for what ActiveJob can't do: jobs in batches, retried without a new put, or with bodies of their own. Its options are [`Tuber::Worker#lane`](https://github.com/tuberq/tuber-ruby#running-a-worker)'s |
+| `on_connect` | A block that's given each thread's `Tuber` before it takes a job, to set the limits of `concurrency:` and `rate:` keys, say |
+| `on_error` | A block that's told of each error. `Rails.error` is too, without it |
+| `shutdown_timeout` | Seconds that running jobs have to finish once it's told to stop, 8 unless set. What's left goes to another worker at once. Docker kills a container after 10, so give it longer too |
+| `session` | A name for this worker. One that's killed gives back its jobs as soon as another starts with its name |
+
+- **Queues go by their full names**, with `config.active_job.queue_name_prefix` if it's
+  set. Rails doesn't add that to the queue of a job class without a `queue_as`.
+- **Each thread needs a database connection**, if its jobs use the database.
+- **A worker that can't go on ends with an error**, as when one of its threads dies, so run
+  it under something that starts it again. It waits for a server that's away.
+- **A job with steps** ([`ActiveJob::Continuable`](https://api.rubyonrails.org/classes/ActiveJob/Continuation.html),
+  Rails 8.1) stops at its next checkpoint when the worker is told to, and goes on from
+  there in the next.
+- **For workers of different kinds**, copy `bin/jobs` and give each a file of its own:
+  `TuberRails.work("config/tuber_slow.rb")`.
 
 ## Options
 

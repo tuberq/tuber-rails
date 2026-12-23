@@ -4,13 +4,8 @@ source "https://rubygems.org"
 
 gemspec
 
-# Until tuber 0.24.0 is released: tuber-ruby's main branch, or your own checkout
-# with TUBER_RUBY=../tuber-ruby.
-if (checkout = ENV["TUBER_RUBY"])
-  gem "tuber", path: checkout
-else
-  gem "tuber", git: "https://github.com/tuberq/tuber-ruby.git", branch: "main"
-end
+# TUBER_RUBY=../tuber-ruby tests with a checkout of the tuber gem.
+gem "tuber", path: ENV["TUBER_RUBY"] if ENV["TUBER_RUBY"]
 
 # RAILS_VERSION=8.0 tests on that one.
 rails = ENV["RAILS_VERSION"]
