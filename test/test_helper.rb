@@ -94,9 +94,20 @@ class ReplyLoser
   # Cuts the connection in place of the next reply. Tuber has done the command.
   def lose_next_reply = @lose = true
 
+  # Tuber goes away, as far as a client can tell, for so many seconds.
+  def go_away(seconds)
+    port = @server.addr[1]
+    close
+    @threads = [Thread.new do
+      sleep seconds
+      @server = TCPServer.new("127.0.0.1", port)
+      serve
+    end]
+  end
+
   def close
     @server.close
-    @threads.each(&:kill)
+    @threads.each(&:kill).each(&:join)
   end
 
   private

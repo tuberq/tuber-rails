@@ -26,6 +26,7 @@ module TuberRails
     def initialize
       @options = {}
       @lanes = []
+      @queues = []
     end
 
     # Adds threads that run ActiveJob's jobs.
@@ -40,6 +41,7 @@ module TuberRails
     # @param [Numeric] options keep_alive:, as for Tuber::Worker#lane
     def active_job(queues:, threads: 1, **options)
       options.assert_valid_keys(:keep_alive)
+      @queues << queues
       # Not in the reloader, as ActiveJob does that itself.
       @lanes << [{tubes: queues, threads: threads, **options}, ->(job) { TuberRails.perform(job) }]
     end
@@ -84,6 +86,14 @@ module TuberRails
       worker.on_connect { |client| in_executor { @on_connect.call(client) } } if @on_connect
       worker.on_error { |error, job| in_executor { @on_error.call(error, job) } } if @on_error
       worker
+    end
+
+    # The queues that active_job works, for an app to test that they're all of
+    # those its jobs go to. A job in any other waits for ever.
+    #
+    # @return [Array<String>]
+    def queues
+      @queues.flat_map { |queues| queues.is_a?(Hash) ? queues.keys : Array(queues) }.map(&:to_s).uniq
     end
 
     # The lanes on one line, for a log.

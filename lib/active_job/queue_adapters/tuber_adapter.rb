@@ -13,6 +13,11 @@ module ActiveJob
     # perform_later would return false, which few callers check. And a retry's
     # would be lost, as its worker, seeing no error, deletes the original.
     class TuberAdapter < AbstractAdapter
+      # Seconds that puts wait for a Tuber that's away, from when the first finds it
+      # so: enough for a restart. After that each raises at once, so that a longer
+      # outage doesn't hold up every web request.
+      PATIENCE = 10
+
       # How often a put is sent if its reply doesn't come.
       TRIES = 3
 
@@ -63,15 +68,7 @@ module ActiveJob
 
       def put(job, at: nil)
         entry = Entry.new(job, at)
-        tries = 0
-        begin
-          put_once(entry)
-        rescue *REPLY_LOST
-          # Sent again, a job without a key can run twice. Not sent, it can be
-          # lost, and jobs have to stand running twice in any case.
-          raise if (tries += 1) >= TRIES
-          retry
-        end
+        until_answered { put_once(entry) }
       end
 
       def put_once(entry, keyed: true)
@@ -80,17 +77,39 @@ module ActiveJob
 
       # One tube's jobs.
       def put_all(entries)
-        tries = 0
-        begin
+        until_answered do
           results = client.tubes[entries.first.tube].put_batch(entries.map { |entry| [entry.body, entry.options] })
           entries.zip(results) { |entry, result| accepted(entry, result) }
         rescue Tuber::PutBatchFailure => e
           done = entries.shift(e.inserted.size)
           done.zip(e.inserted) { |entry, result| accepted(entry, result) }
-          raise unless REPLY_LOST.any? { |error| e.is_a?(error) }
+          raise
+        end
+      end
+
+      # Runs the block again while Tuber doesn't answer its put, within limits.
+      def until_answered
+        tries = 0
+        begin
+          yield
+        rescue Tuber::NotConnected
+          raise if out_of_patience?
+          sleep 0.25
+          retry
+        rescue *REPLY_LOST
+          # Sent again, a job without a key can run twice. Not sent, it can be
+          # lost, and jobs have to stand running twice in any case.
           raise if (tries += 1) >= TRIES
           retry
         end
+      end
+
+      def out_of_patience?
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        # If no put has found it away for that long, this is another outage.
+        @away_since = now if @last_away.nil? || now - @last_away > PATIENCE
+        @last_away = now
+        now - @away_since >= PATIENCE
       end
 
       def accepted(entry, result)

@@ -4,8 +4,7 @@ Runs a Rails app's jobs on [Tuber](https://github.com/tuberq/tuber): an ActiveJo
 adapter, with Tuber's unique jobs, concurrency and rate limits, and job groups as options
 on a job.
 
-**Not released yet**, but for a prerelease that holds the name. Recurring jobs are still
-to come.
+Recurring jobs are still to come.
 
 It needs Rails 8.0, Ruby 3.2 and Tuber 0.33.0, or later.
 
@@ -13,7 +12,7 @@ It needs Rails 8.0, Ruby 3.2 and Tuber 0.33.0, or later.
 
 ```ruby
 # Gemfile
-gem "tuber-rails", github: "tuberq/tuber-rails"
+gem "tuber-rails"
 ```
 
 ```sh
@@ -23,8 +22,8 @@ bin/rails generate tuber:install
 
 That sets production's `config.active_job.queue_adapter` to `:tuber`, and writes
 `bin/jobs`, which works the jobs, and `config/tuber.rb`, which says how. The server's
-address is in `TUBER_URL`, or `Tuber.configuration.tuber_url`. Each queue is a tube of the
-same name.
+address is in `TUBER_URL`, or `Tuber.configuration.tuber_url`, and is `localhost:11300`
+unless set. Each queue is a tube of the same name.
 
 ## Working jobs
 
@@ -51,6 +50,15 @@ end
 
 - **Queues go by their full names**, with `config.active_job.queue_name_prefix` if it's
   set. Rails doesn't add that to the queue of a job class without a `queue_as`.
+- **A job in a queue that isn't listed waits for ever.** An app can test that they all are:
+
+  ```ruby
+  test "every job's queue is worked" do
+    Rails.application.eager_load!
+    worked = TuberRails::WorkerConfig.load(Rails.root.join("config/tuber.rb")).queues
+    assert_empty ApplicationJob.descendants.map { |job| job.new.queue_name }.uniq - worked
+  end
+  ```
 - **Each thread needs a database connection**, if its jobs use the database.
 - **A worker that can't go on ends with an error**, as when one of its threads dies, so run
   it under something that starts it again. It waits for a server that's away.
@@ -90,7 +98,9 @@ lambda is given the job's arguments. Every job class has them, mailers' included
 
 - **A job is put when its transaction commits**, as Tuber isn't part of it. Turn that off
   for a job class with `self.enqueue_after_transaction_commit = false`.
-- **`perform_later` raises if Tuber can't take the job**, and doesn't return false.
+- **`perform_later` raises if Tuber can't take the job**, and doesn't return false. If
+  Tuber is away, as while it restarts, it waits for about 10 seconds first. Once that
+  has run out it raises at once, so a longer outage doesn't hold up every web request.
 - **An error that `retry_on` and `discard_on` don't handle buries the job**, to look at
   and kick.
 - **A job can run twice**, as when a worker is killed, or a put's reply is lost and it's
