@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (December 23 2026)
+
+The first release. Recurring jobs are still to come.
 
 * An ActiveJob adapter for Tuber, with its options on every job class.
 * `bin/jobs` works the jobs, as `config/tuber.rb` says. `bin/rails generate tuber:install`

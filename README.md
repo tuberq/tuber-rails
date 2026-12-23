@@ -4,8 +4,7 @@ Runs a Rails app's jobs on [Tuber](https://github.com/tuberq/tuber): an ActiveJo
 adapter, with Tuber's unique jobs, concurrency and rate limits, and job groups as options
 on a job.
 
-**Not released yet**, but for a prerelease that holds the name. Recurring jobs are still
-to come.
+Recurring jobs are still to come.
 
 It needs Rails 8.0, Ruby 3.2 and Tuber 0.33.0, or later.
 
@@ -13,7 +12,7 @@ It needs Rails 8.0, Ruby 3.2 and Tuber 0.33.0, or later.
 
 ```ruby
 # Gemfile
-gem "tuber-rails", github: "tuberq/tuber-rails"
+gem "tuber-rails"
 ```
 
 ```sh
