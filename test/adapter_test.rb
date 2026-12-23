@@ -3,6 +3,8 @@
 require "test_helper"
 
 class AdapterTest < TuberRailsTest
+  include ActiveSupport::Testing::ConstantStubbing
+
   RAN = Queue.new
 
   setup { RAN.clear }
@@ -113,6 +115,41 @@ class AdapterTest < TuberRailsTest
     assert_equal [4, 0, 0], counts
   ensure
     loser.close
+  end
+
+  test "a put waits for a tuber that's restarting" do
+    server = ReplyLoser.new
+    klass = job_class { def perform(*) = nil }
+    klass.queue_adapter = ActiveJob::QueueAdapters::TuberAdapter.new(Tuber.new(server.address))
+    klass.perform_later # so that it's connected
+    # Longer than the tuber gem tries for.
+    server.go_away(4)
+    threads = [Thread.new { klass.perform_later }, Thread.new { ActiveJob.perform_all_later(klass.new, klass.new) }]
+    threads.each(&:join)
+    assert_equal [4, 0, 0], counts
+  ensure
+    server.close
+  end
+
+  test "once tuber has been away for a while, a put raises at once" do
+    server = ReplyLoser.new
+    klass = job_class { def perform = nil }
+    klass.queue_adapter = ActiveJob::QueueAdapters::TuberAdapter.new(Tuber.new(server.address))
+    klass.perform_later
+    server.close
+    stub_const(ActiveJob::QueueAdapters::TuberAdapter, :PATIENCE, 3) do
+      # The tuber gem tries for 2 seconds before it says so.
+      assert_includes 3..6, seconds_to_fail(klass)
+      assert_operator seconds_to_fail(klass), :<, 0.5
+      sleep 3.1 # and another outage gets a wait of its own
+      assert_includes 2.5..4, seconds_to_fail(klass)
+    end
+  end
+
+  def seconds_to_fail(klass)
+    start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(Tuber::NotConnected) { klass.perform_later }
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
   end
 
   # perform_all_later

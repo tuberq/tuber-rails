@@ -3,6 +3,10 @@
 require "test_helper"
 
 class RailtieTest < TuberRailsTest
+  test "Tuber is on this machine, unless the app or TUBER_URL says where" do
+    assert_equal "localhost:11300", Tuber.configuration.tuber_url
+  end
+
   test "a job queued in a transaction is put when it commits" do
     klass = job_class { def perform = nil }
     during = nil

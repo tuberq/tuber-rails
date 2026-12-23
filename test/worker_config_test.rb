@@ -44,6 +44,16 @@ class WorkerConfigTest < TuberRailsTest
     Rails.error.unsubscribe(subscriber)
   end
 
+  test "queues are those that active_job works" do
+    config = config(<<~RUBY)
+      active_job queues: { default: 10, "slow" => 1 }
+      active_job queues: :default
+      active_job queues: %w[mailers]
+      lane(tubes: "search-updates") { |job| }
+    RUBY
+    assert_equal %w[default slow mailers], config.queues
+  end
+
   test "active_job runs jobs, and lane whatever's in its tubes" do
     klass = job_class { def perform(number) = SEEN << [number, Rails.application.executor.active?] }
     batch = tube("#{queue}-batch")

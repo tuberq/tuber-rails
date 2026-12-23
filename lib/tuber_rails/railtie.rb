@@ -6,10 +6,12 @@ require "active_job/railtie"
 
 module TuberRails
   class Railtie < Rails::Railtie
-    # Where the tuber gem says that a job failed, or the server is away. Before
-    # config/initializers, where an app can give it another.
-    initializer "tuber_rails.logger", after: :initialize_logger, before: :load_config_initializers do
+    # Before config/initializers, where an app can set others. The logger is where
+    # the tuber gem says that a job failed, or the server is away. TUBER_URL wins
+    # over tuber_url.
+    initializer "tuber_rails.configuration", after: :initialize_logger, before: :load_config_initializers do
       Tuber.configuration.logger ||= Rails.logger
+      Tuber.configuration.tuber_url ||= "localhost:11300"
     end
 
     # Puts a job once the transaction it was queued in commits. Tuber isn't part
